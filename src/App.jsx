@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { isConfigured, supabase } from './supabase';
 
 const validUsername = (value) => /^[A-Za-z0-9_]{3,20}$/.test(value.trim());

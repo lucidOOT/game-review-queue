@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { isConfigured, supabase } from './supabase';
+
+// Stream overlay: open the site with ?stream at the end of the link.
+const isStream = new URLSearchParams(window.location.search).has('stream');
 
 const validUsername = (value) => /^[A-Za-z0-9_]{3,20}$/.test(value.trim());
 
@@ -24,16 +27,24 @@ export default function App() {
     if (!supabase) { setLoading(false); return; }
     const { data, error: fetchError } = await supabase
       .from('review_queue')
-      .select('id, roblox_username, status, created_at')
+      .select('id, roblox_username, status, created_at, skipped_at')
       .in('status', ['waiting', 'reviewing'])
+      .order('status') // 'reviewing' sorts before 'waiting'
+      .order('skipped_at', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true });
     if (fetchError) setError(fetchError.message);
     else setQueue(data || []);
     setLoading(false);
   }, []);
 
+  const loadPaused = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase.from('queue_settings').select('paused').single();
+    if (data) setPaused(data.paused);
+  }, []);
+
   const loadHistory = useCallback(async () => {
-    if (!supabase || !session) return;
+    if (!supabase || !isAdmin) return;
     const { data, error: fetchError } = await supabase
       .from('review_queue')
       .select('id, roblox_username, status, created_at')
@@ -41,11 +52,12 @@ export default function App() {
       .order('created_at', { ascending: false })
       .limit(30);
     if (!fetchError) setHistory(data || []);
-  }, [session]);
+  }, [isAdmin]); // not session: it is a new object on every read, which restarts the effect below forever
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     loadQueue();
+    loadPaused();
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
@@ -55,12 +67,16 @@ export default function App() {
         loadQueue();
         loadHistory();
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'queue_settings' }, loadPaused)
       .subscribe();
+    // Viewers get no live event when a review finishes (the row becomes hidden to them), so re-check too.
+    const refresh = setInterval(() => { loadQueue(); loadPaused(); }, 15000);
     return () => {
+      clearInterval(refresh);
       authListener.subscription.unsubscribe();
       supabase.removeChannel(channel);
     };
-  }, [loadQueue, loadHistory]);
+  }, [loadQueue, loadHistory, loadPaused]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
@@ -89,9 +105,11 @@ export default function App() {
     });
     setSubmitting(false);
     if (insertError) {
-      setError(insertError.code === '23505'
-        ? 'That username is already in the active queue.'
-        : 'Could not join the queue. Please try again.');
+      setError({
+        23505: 'That username is already in the active queue.',
+        42501: 'The queue is paused right now. Try again soon!'
+      }[insertError.code] || 'Could not join the queue. Please try again.');
+      loadPaused();
       return;
     }
     setNotice(`${clean}, you're in the queue!`);
@@ -118,6 +136,24 @@ export default function App() {
       .from('review_queue').update({ status }).eq('id', id);
     if (updateError) setError(updateError.message);
     else { setNotice('Queue updated.'); await loadQueue(); await loadHistory(); }
+  }
+
+  async function moveToFront(item) {
+    setError(''); setNotice('');
+    const { error: skipError } = await supabase
+      .from('review_queue').update({ skipped_at: new Date().toISOString() }).eq('id', item.id);
+    if (skipError) setError(skipError.message);
+    else { setNotice(`${item.roblox_username} skipped the line.`); loadQueue(); }
+  }
+
+  async function togglePaused() {
+    setError(''); setNotice('');
+    // .single() turns a blocked update (0 rows) into an error instead of a silent no-op.
+    const { data, error: pauseError } = await supabase
+      .from('queue_settings').update({ paused: !paused }).eq('id', true).select('paused').single();
+    if (pauseError) { setError('Could not change the pause setting. Please try again.'); return; }
+    setPaused(data.paused);
+    setNotice(data.paused ? 'Queue paused for everyone.' : 'Queue is open again.');
   }
 
   async function removeEntry(id) {
@@ -152,6 +188,18 @@ export default function App() {
       <h1>Connect your Supabase project</h1>
       <p>Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to your Netlify environment variables, then redeploy.</p>
     </section></main>;
+  }
+
+  if (isStream) {
+    return <main className="stream">
+      <p className="eyebrow">NOW REVIEWING</p>
+      <h1>{current ? current.roblox_username : 'Starting soon'}</h1>
+      <p className="eyebrow">UP NEXT</p>
+      {waiting.length ? <ol>{waiting.slice(0, 5).map((item) => <li key={item.id}>{item.roblox_username}</li>)}</ol>
+        : <p className="stream-empty">No one waiting. You could be next!</p>}
+      {waiting.length > 5 && <p className="stream-empty">+{waiting.length - 5} more in line</p>}
+      <p className="stream-join">{paused ? 'Queue is paused' : <>Join at <b>{window.location.host}</b></>}</p>
+    </main>;
   }
 
   return (
@@ -208,6 +256,7 @@ export default function App() {
                   <span className={item.status === 'reviewing' ? 'status reviewing' : 'status waiting'}>{item.status === 'reviewing' ? 'REVIEWING' : 'WAITING'}</span>
                   {isAdmin && <div className="row-actions">
                     {item.status === 'waiting' && <button onClick={() => changeStatus(item.id, 'reviewing')}>Start</button>}
+                    {item.status === 'waiting' && !item.skipped_at && <button onClick={() => moveToFront(item)}>Move to front</button>}
                     {item.status === 'reviewing' && <button onClick={() => changeStatus(item.id, 'completed')}>Done</button>}
                     <button className="danger-link" onClick={() => removeEntry(item.id)}>Remove</button>
                   </div>}
@@ -237,11 +286,11 @@ export default function App() {
           <div className="admin-head"><div><p className="eyebrow">CONTROL ROOM</p><h2>Admin dashboard</h2></div><button className="quiet-btn" onClick={logout}>Sign out</button></div>
           <div className="admin-controls">
             <button className="primary-btn" onClick={nextGame}>✓ FINISH CURRENT & START NEXT</button>
-            <button className="quiet-btn" onClick={() => setPaused(v => !v)}>{paused ? 'Resume submissions' : 'Pause submissions'}</button>
+            <button className="quiet-btn" onClick={togglePaused}>{paused ? 'Resume submissions' : 'Pause submissions'}</button>
           </div>
           <div className="admin-tabs"><button className={adminTab==='queue'?'selected':''} onClick={()=>setAdminTab('queue')}>Active queue</button><button className={adminTab==='history'?'selected':''} onClick={()=>setAdminTab('history')}>Recent history</button></div>
           {adminTab === 'history' && <div className="history-list">{history.length ? history.map(item=><div className="history-row" key={item.id}><b>{item.roblox_username}</b><span>{item.status}</span><time>{new Date(item.created_at).toLocaleString()}</time></div>) : <p className="muted">No completed reviews yet.</p>}</div>}
-          <p className="fine-print">Admin actions require your authenticated Supabase account. Queue pause currently applies to this browser session only.</p>
+          <p className="fine-print">Admin actions require your authenticated Supabase account. Pausing stops everyone from joining.</p>
         </div>}
       </section>
       <footer><span>GAME REVIEW LIVE</span><span>Built for the Roblox community.</span></footer>

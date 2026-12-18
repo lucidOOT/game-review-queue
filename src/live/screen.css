@@ -1,0 +1,81 @@
+.cast,.cast body,.cast #root{background:transparent!important;margin:0;overflow:hidden;width:100%;height:100%;color-scheme:normal}
+.cast #root{display:grid;place-items:center;color:white;font-family:Arial,sans-serif}
+.panelShell{height:100%;width:100%;container-type:size;overflow:hidden;background:#0a1522;color:#f4f9ff;font-family:Arial,sans-serif;line-height:1.05}
+.panel{--unit:min(1cqw,.745cqh);height:100%;padding:2.25cqw;display:flex;flex-direction:column;gap:1cqh;font-size:calc(5.15 * var(--unit));background:#091522}
+.panel header,.split,.owner,.item,.gold,.alert,.logo{display:flex;align-items:center;gap:.45em}
+.split{justify-content:space-between}
+.panel header{height:5%;letter-spacing:-.025em;white-space:nowrap}
+.panel header small{margin-left:auto}
+.panel header span,.panel small,.panel footer,.panel .owner,.item small{font-size:.79em;color:#b7ccdb}
+.panel .green{color:#4cf1b0}
+.joinBox,.playing,.gold,.item,.goal,.alert{border-radius:.5em}
+.joinBox,.playing{display:grid;padding:1.8% 2.8%;background:#152d3e}
+.joinBox{height:14%;align-content:space-around}
+.joinBox b{font-size:1.21em;letter-spacing:-.025em}
+.joinBox span{font-size:.82em;color:#d2e4f4}
+.panel .joinBox small,.playing .split>small,.score{color:#6ee5ff;font-weight:700}
+.panel .gold,.gold{background:#ffcd62;color:#33240a;min-height:9%;padding:1% 2%;font-size:.97em}
+.gold small,.panel .gold small{display:block;color:#513816;font-size:.76em;margin-top:.28em}
+.playing{height:24%;border:1.5px solid #3285a0;background:#112638;grid-template-columns:minmax(0,1fr);align-items:center}
+.playing time{font-size:.87em;font-variant-numeric:tabular-nums;color:#e0edf5}
+.playing strong{font-size:1.3em;letter-spacing:-.035em}
+.playing strong,.owner,.item strong,.item small,.alert b,.alert strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.panel .owner{font-size:.91em}
+.rate{border-top:1px solid #335064;padding-top:2%}
+.rate b{font-size:.92em}
+.score{white-space:nowrap;font-size:1.06em}
+.score small{font-size:.75em;color:#b9cede}
+.nextLabel{font-size:.83em;font-weight:750;height:3%}
+.items{min-height:0;flex:1;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:.82cqh}
+.item{font-family:Arial,sans-serif;line-height:1.1;background:#152434;min-width:0;padding:0 2.6%;animation:arrive .32s ease-out}
+.item>b{color:#9eb8cc;font-weight:700;width:1.24em}
+.item>div,.alert>div{flex:1;min-width:0}
+.item strong{font-size:1.04em;letter-spacing:-.015em}
+.item small{margin-top:.12em;font-size:.82em}
+.item.highlight{background:#392e19;color:#fff5dc}
+.star,.item.highlight>b{color:#ffd168}
+.badge{font-weight:800;font-size:.71em;white-space:nowrap}
+.presence{display:inline-grid;place-items:center;border-radius:50%;width:1.2em;height:1.2em;color:#bccee4;border:1px solid #647787;font:700 .76em Arial;vertical-align:middle;margin-right:.35em}
+.presence.active,.presence.quiet{width:.8em;height:.8em;background:#50ecac;border:0}
+.presence.quiet{background:#8a94a3}
+.vacant{grid-row:1/-1;display:grid;place-content:center;justify-items:center;gap:.7em;border:1px dashed #315067;border-radius:.6em;color:#a8c4d6;text-align:center}
+.vacant svg{color:#50d5fa}.vacant b{color:white;font-size:1.2em}
+.panel footer{text-align:center;height:4%;display:grid;place-content:center}
+.promos{gap:.75cqh}.promos .playing{height:21%}.promos .joinBox{height:13%}.promos .item{font-size:.9em}
+@container (min-aspect-ratio: 4/5){.panel{gap:.85cqh;padding:1.4cqh}.panel .joinBox,.panel .playing{padding:.7cqh 1.5cqh}.panel .rate{padding-top:.5cqh}.panel .gold{padding:.6cqh 1.5cqh}}
+@keyframes arrive{from{opacity:0;transform:translateY(.45em)}to{opacity:1;transform:none}}
+.canvas{width:min(100vw,56.25vh);aspect-ratio:9/16;position:relative;container-type:inline-size;overflow:hidden}
+.cameraEdge,.panelPos,.titlePos,.goalPos,.alertPos{position:absolute;container-type:size}
+.cameraEdge{inset:0 44.444% 62.5% 0;border-right:4px solid #56e8ff;border-bottom:4px solid #56e8ff}
+.panelPos{right:0;top:0;width:44.444%;height:37.5%}
+.titlePos{top:37.5%;width:100%;height:5.83333%}
+.goalPos{left:4%;top:73.75%;width:64%;height:3.95%}
+.alertPos{left:4%;top:66%;width:76%;height:6.25%}
+.goal,.ribbon,.alert{width:100%;height:100%;box-sizing:border-box;background:#071520f5;color:white;font-family:Arial,sans-serif;line-height:1.08}
+.ribbon{display:grid;place-content:center;text-align:center;border-block:.32cqw solid #62e8ff;gap:0}
+.ribbon b{font-size:min(4.27cqw,41cqh);font-weight:900;letter-spacing:.012em}
+.ribbon strong{font-size:min(4.15cqw,39cqh);color:#64efff}
+.goal{padding:1.2% 3%;display:flex;flex-direction:column;justify-content:center;gap:.3em;font-size:min(4.5cqw,38cqh);font-weight:bold}
+.goal>div+div{border-radius:.3em;height:.28em;background:#2c4559;overflow:hidden}
+.goal i{display:block;background:#53e6ff;height:100%;transition:width .6s}
+.alert{font-size:min(4.3cqw,31cqh);gap:.65em;padding:1.4% 3%;border-left:.27em solid var(--tint);animation:arrive .32s ease-out}
+.alert>span{color:var(--tint);font-size:1.55em}.alert b{color:var(--tint);font-size:.85em;margin-bottom:.12em}.alert strong{font-size:1.08em}
+.background,.break{background:radial-gradient(ellipse at 100% 0,#164660,transparent 58%),repeating-linear-gradient(130deg,#ffffff06 0 2px,transparent 2px 45px),#081422}
+.break{padding:12% 7% 0}.break .logo{font-size:4.9cqw}.break .logo svg{width:6cqw;height:6cqw}
+.break .stage{position:absolute;inset:18% 12% auto 7%;font-size:4cqw}
+.stage>small{letter-spacing:.13em;font-weight:bold;color:#7fe9ff}
+.stage h1{font-size:13cqw;font-weight:900;line-height:.96;margin:4cqw 0;letter-spacing:-.06em}
+.stage p{font-size:4.5cqw;color:#f1fcff}
+.breakList{display:grid;gap:1cqw;font-size:3.3cqw;margin-top:6cqw}
+.breakList .item{height:10cqw}
+@media(min-aspect-ratio: 4/3){
+.canvas.break{width:100vw;height:100vh;aspect-ratio:auto;padding:5vh 6vw}
+.break .logo{font-size:2.4vw}.break .logo svg{width:2.8vw;height:2.8vw}
+.break .stage{inset:24% 6% auto 6%;font-size:2vw}
+.stage h1{font-size:6.8vw;margin:1.4vw 0}.stage p{font-size:2.3vw}
+.breakList{position:absolute;top:0;right:0;width:40%;gap:.7vw;font-size:1.6vw;margin:0}
+.breakList .item{height:5.3vw}
+.break .alertPos{top:72%;width:40%;left:54%;height:10%}
+.break .goalPos{top:82%;width:34%;left:6%;height:7%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

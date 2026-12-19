@@ -22,12 +22,13 @@ function Settings({s,act}){
  <h3>Alerts</h3><p>Check to show an alert. Preview stays in this dashboard.</p>
  <div className="actions">{kinds.map(k=><div key={k}><label><input type="checkbox" checked={!c.hidden.includes(k)} onChange={e=>change('hidden',e.target.checked?c.hidden.filter(x=>x!==k):c.hidden.concat(k))}/>{k}</label><button onClick={()=>tryAlert(k)}>Preview</button></div>)}</div>
  <div className="previewAlert">{test?<Alerts b={c} preview={test}/>:<p>Alert preview</p>}</div>
- <h3>Gift identifiers</h3>
- <p>Only IDs received from TikFinity appear here. Selections are for rehearsal. Live automatic priority is disabled while gifting rules restrict exchanges. Use manual priority for editorial decisions.</p>
- {!Object.keys(s.observed).length&&<p>No gift IDs received yet.</p>}
- {Object.entries(s.observed).map(([id,name])=><label key={id}><input type="checkbox" checked={c.qualifiers.some(x=>x.id===id)} onChange={e=>change('qualifiers',e.target.checked?c.qualifiers.concat({id,name}):c.qualifiers.filter(x=>x.id!==id))}/>{name} · {id}</label>)}
+ <h3>Money Gun priority</h3>
+ <label><input type="checkbox" checked={!!c.moneyGun} onChange={e=>change('moneyGun',e.target.checked)}/> Automatic Money Gun priority</label>
+ <p>Matches Money Gun #7168. A sender who joined in chat gets a gold position. Otherwise the alert asks them to type !{c.commands.join} game name. The current review continues. No rating is guaranteed.</p>
+ <p>Confirm TikTok’s gifting rules for your account. If TikFinity reports a different Money Gun ID, verify it before adding it here.</p>
+ {Object.entries(s.observed).filter(([id,name])=>id!=='7168'&&/^money\s*gun$/i.test(name)).map(([id,name])=><label key={id}><input type="checkbox" checked={c.qualifiers.some(x=>x.id===id)} onChange={e=>change('qualifiers',e.target.checked?c.qualifiers.concat({id,name}):c.qualifiers.filter(x=>x.id!==id))}/>{name} · {id}</label>)}
  <div className="actions"><button className="primary" onClick={()=>act('settings',{config:c})}>Save settings</button><button onClick={()=>demoOn(!demo)}>Preview gold banner</button></div>
- {demo&&<><p>REHEARSAL ONLY · Would change order only. No guaranteed score or positive review.</p><div className="mini"><Panel b={{...s,auto:true}}/></div></>}
+ {demo&&<><p>Private preview · The live setting changes when you save.</p><div className="mini"><Panel b={{...s,auto:true}}/></div></>}
  </div>
 }
 function Archive({kind}){

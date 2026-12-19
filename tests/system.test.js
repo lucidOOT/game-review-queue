@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {initial,apply,board,game,score,adminView} from '../server/engine.js'
 import {parse} from '../bridge/events.mjs'
-const factory=(rehearsal=false)=>{
+const factory=(enabled=false)=>{
  const s=initial(),journal=[]
  let t=1700000000000,n=0
- const perform=(op,args={})=>apply(s,{op,...args},{time:t+=2100,rehearsal,journal})
+ const perform=(op,args={})=>apply(s,{op,...args},{time:t+=2100,journal})
  const send=(user,comment,id=String(++n))=>parse({event:'chat',data:{uniqueId:user,comment,msgId:id,nickname:'Display'}})
- const gift=(user,id,final=true)=>parse({event:'gift',data:{uniqueId:user,giftName:'Money Gun',giftType:1,groupId:id,msgId:String(++n),giftId:12345,repeatEnd:final,repeatCount:3}})
+ const gift=(user,id,final=true)=>parse({event:'gift',data:{uniqueId:user,giftName:'Money Gun',giftType:1,groupId:id,msgId:String(++n),giftId:7168,repeatEnd:final,repeatCount:3}})
  const emit=(...events)=>perform('events',{events})
- s.config.qualifiers=[{id:'12345',name:'Money Gun'}]
+ s.config.moneyGun=enabled
  return {s,perform,send,gift,emit,journal}
 }
 test('batch FIFO, one entry per handle, corrections preserve position, check, help and leave',()=>{
@@ -33,11 +33,36 @@ test('isolated Money Gun simulation, pending gift order, final streak only, repe
  assert.equal(s.gifts.length,2);assert.equal(journal.filter(x=>x.kind==='priority').length,2)
  assert.equal(s.q[0].priority,s.gifts[1].id)
 })
-test('production never converts a gift into priority, including a matching gift ID',()=>{
+test('gift priority can be disabled by the host',()=>{
  const {s,emit,send,gift}=factory()
  emit(send('user','!join My Simulator'),gift('user','test'))
  assert.equal(s.q[0].priority,0);assert.equal(s.auto,false);assert.equal(s.gifts.length,1)
  const publicView=JSON.stringify(board(s));for(const k of ['Display','pending','observed','giftId','nickname','limits','"gifts"'])assert(!publicView.includes(k))
+})
+test('Money Gun displays a handle and the actual next spot, ignores lookalikes and replays',()=>{
+ const {s,emit,send,gift}=factory(true)
+ emit(send('regular','!join First'),send('bob','!join Second'),send('cam','!join Third'))
+ emit({...gift('bob','bad'),gid:'12'},{...gift('bob','bad2'),gift:'Rose'},{...gift('bob','bad3'),confirmed:false})
+ assert(!s.q[1].priority)
+ const event=gift('bob','good')
+ emit(event,event)
+ assert.equal(board(s).q[0].user,'bob')
+ assert(board(s).q[0].priority&&board(s).auto)
+ assert(s.alerts.some(a=>a.kind==='priority'&&a.head==='@bob'&&a.body==='UP NEXT · Second'))
+ emit(gift('cam','confirmed'))
+ assert(s.alerts.some(a=>a.head==='@cam'&&a.body.includes('#2')))
+ assert.equal(s.gifts.filter(x=>x.action==='Promoted').length,2)
+ assert(s.alerts.every((x,i,a)=>!i||x.at>=a[i-1].until))
+})
+test('unmatched sender gets a visible join instruction and keeps priority across restarts',()=>{
+ const {s,emit,send,gift}=factory(true)
+ emit(gift('alice','pending'))
+ assert(s.alerts.some(a=>a.head==='@alice'&&a.body.includes('!join')))
+ const restart=JSON.parse(JSON.stringify(s))
+ apply(restart,{op:'events',events:[send('alice','!join Volcano')]})
+ assert.equal(restart.q[0].user,'alice')
+ assert(restart.q[0].priority)
+ assert.equal(restart.gifts[0].action,'Promoted after join')
 })
 test('vote update, distribution, streamer score, skip, restore, complete, undo and restart',()=>{
  const {s,perform,emit,send}=factory()

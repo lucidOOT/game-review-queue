@@ -15,7 +15,7 @@ function Public({b,lost}){
   try{const res=await api({op:'web',user:f.get('user'),game:f.get('game')});say(res.message);setSearch(f.get('user'))}catch(err){say(err.message)}finally{lock(false)}
  }
  return <div className="site">
- <header className="mast"><Logo/><div className="state"><i className={status(b,t)==='LIVE'?'greenDot':''}/>{lost?'Reconnecting':status(b,t)}</div></header>
+ <header className="mast"><Logo/><div className="state"><i className={status(b,t)==='LIVE'?'greenDot':''}/>{lost?'Reconnecting':status(b,t)==='Offline'?'Chat offline':status(b,t)==='Standby'?'Waiting for LIVE':'LIVE'}</div></header>
  <main className="columns">
  <div>
  <section className="feature"><span className="tag">ROBLOX &nbsp; / &nbsp; GAME REVIEWS</span><h1>Get your game<br/><em>on stream.</em></h1>
@@ -32,7 +32,7 @@ function Public({b,lost}){
  <button className="primary" disabled={busy||lost||b.paused}>Join free</button><p role="status">{msg}</p></form></details></section>
  <section className="box"><h2>Chat commands</h2>
  {[[c.join+' game name','Join or correct your game'],[c.check,'Check your spot'],[c.leave,'Leave the line'],[c.rate+' 1–10','Vote or change your score'],[c.help,'Show commands']].map(([k,v])=><div className="split guide" key={k}><b>!{k}</b><span>{v}</span></div>)}
- <p>Gold entries go ahead of the regular line. Joining is free. Priority never changes a score or interrupts the current review.</p>
+ <p>{b.auto?'Money Gun priority applies to TikTok chat entries. Gold entries go first in gift order.':'Gold entries go ahead of the regular line.'} Joining is free. Priority never changes a score or interrupts the current review.</p>
  </section>
  </div>
  <div>
@@ -48,6 +48,7 @@ function Public({b,lost}){
  {!b.past.length&&<p>Completed games and community scores appear here.</p>}
  {b.past.map(v=><details key={v.id}><summary>{v.name} · {v.avg??'—'}/10</summary><p>{pretty(v.end)}</p><Rating row={v}/></details>)}
  </section>
+ <p className="hint">Hosting this stream? <a href="/admin">Open host dashboard ↗</a></p>
  </div></main></div>
 }
 function ConnectedApp(){

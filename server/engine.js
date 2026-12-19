@@ -36,18 +36,28 @@ export function board(s){
 export function adminView(s){
  return {...board(s),q:s.q.map(r=>({...r,chat:s.last['@'+r.user]||0})),now:s.now&&{...s.now,chat:s.last['@'+s.now.user]||0,...score(s.now),votes:undefined},past:s.past.map(r=>({...r,...score(r),votes:undefined})),gifts:s.gifts,config:s.config,observed:s.observed,recent:s.recent,undo:s.undo.at(-1)?.label,followers:s.followers}
 }
-export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
+export const MONEY_GUN='7168'
+const moneyName=name=>/^money\s*gun$/i.test(name)
+export function apply(s,a,{time=Date.now(),journal=[]}={}){
  const cfg=s.config,t=time,cmd=cfg.commands
- s.auto=!!(rehearsal&&cfg.qualifiers.length)
+ s.auto=cfg.moneyGun===true
  const next=()=>++s.seq
  function record(kind,data){journal.push({kind,at:t,...data})}
  function announce(kind,head,body){
   if(cfg.hidden.includes(kind))return
+  s.alerts=s.alerts.filter(x=>x.until>t)
+  const priority=kind==='priority'
+  const insertAt=priority?s.alerts.findIndex(x=>x.at>t&&x.kind!=='priority'):-1
+  const rest=insertAt<0?[]:s.alerts.splice(insertAt)
   const at=Math.max(t,(s.alerts.at(-1)?.until||0)+200)
-  if(at>t+60000)return
+  if(!priority&&at>t+60000)return
   const until=at+cfg.duration*1000
   s.alerts.push({id:next(),at,until,kind,head:clean(head,70),body:clean(body,96)})
-  s.alerts=s.alerts.filter(x=>x.until>t).slice(-24)
+  for(const item of rest){
+   const start=s.alerts.at(-1).until+200
+   if(start>t+60000)break
+   s.alerts.push({...item,at:start,until:start+item.until-item.at})
+  }
  }
  function order(){s.q.sort((x,y)=>x.priority||y.priority?(x.priority||Infinity)-(y.priority||Infinity):(x.slot??x.id)-(y.slot??y.id))}
  function save(label){
@@ -55,6 +65,10 @@ export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
   while(s.undo.length>8|| (s.undo.length>1 && JSON.stringify(s.undo).length>180000))s.undo.shift()
  }
  function notify(user,msg){announce('command','@'+user,msg);return msg}
+ function spotlight(row){
+  const n=s.q.indexOf(row)+1
+  announce('priority','@'+row.user,(n===1?'UP NEXT':'PRIORITY #'+n)+' · '+row.name)
+ }
  function queue(user,value,display,source,edit=false){
   const parsed=game(value)
   const old=s.q.find(r=>r.user===user)
@@ -67,11 +81,15 @@ export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
   requireOk(!cfg.paused||source==='host','Submissions paused')
   requireOk(s.q.length<250,'Queue is full')
   const key='@'+user
-  let priority=s.auto&&source==='chat'?s.pending[key]?.rank:0
+  const priority=source!=='web'?s.pending[key]?.rank:0
   if(priority)delete s.pending[key]
   const row={id:next(),user,display:clean(display,60)||user,source,at:t,priority:priority||0,status:'waiting',...parsed}
   s.q.push(row);order()
-  if(priority){record('priority',{user,id:row.id,priority});announce('priority','Priority · @'+user,row.name)}
+  if(priority){
+   const g=s.gifts.find(g=>g.id===priority)
+   if(g)g.action='Promoted after join'
+   record('priority',{user,id:row.id,gift:priority});spotlight(row)
+  }
   else announce('join','@'+user+' joined · #'+(s.q.indexOf(row)+1),row.name)
   return 'Joined · #'+(s.q.indexOf(row)+1)
  }
@@ -107,7 +125,7 @@ export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
   if(e.type==='health'){
     const h=s.health
     s.health={at:t,connected:e.connected===true,live:e.live===true,viewers:Number.isSafeInteger(e.viewers)&&e.viewers>=0?e.viewers:null,lastEvent:e.lastEvent||h.lastEvent||0,room:clean(e.room,32)}
-    if(h.room&&s.health.room&&s.health.room!==h.room){s.pending={};s.last={}}
+    if(h.room&&s.health.room&&s.health.room!==h.room)s.last={}
     return
   }
   const user=handle(e.user);if(!user||!['gift','follow','chat','activity'].includes(e.type))return
@@ -128,13 +146,20 @@ export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
    const valid=/^[1-9]\d{0,14}$/.test(gid)&&gift.length>0
    if(valid)s.observed[gid]=gift
    const g={id:next(),user,gift:gift||'Gift',gid:valid?gid:'',count:Math.max(1,Math.min(99999,Math.floor(Number(e.count)||1))),at:t,action:'Received'}
-   if(s.auto&&valid&&cfg.qualifiers.some(x=>x.id===gid&&x.name===gift)&&e.confirmed){
-     const r=s.q.find(r=>r.user===user&&r.source==='chat')
-     if(r?.priority||s.pending[key])g.action='Already priority'
-     else if(r){r.priority=g.id;order();g.action='Promoted';announce('priority','Priority · @'+user,r.name);record('priority',{user,id:r.id,gift:g.id})}
-     else {s.pending[key]={rank:g.id,at:t};g.action='Pending join'}
-   }
-   if(g.action!=='Promoted')announce('gift','@'+user,g.gift+' ×'+g.count)
+   const matches=gid===MONEY_GUN||cfg.qualifiers.some(x=>x.id===gid&&moneyName(x.name))
+   if(s.auto&&valid&&moneyName(gift)&&matches&&e.confirmed===true&&e.final===true){
+     const r=s.q.find(r=>r.user===user&&r.source!=='web')
+     if(r){
+       if(r.priority)g.action='Already priority'
+       else {r.priority=g.id;r.changed=t;order();g.action='Promoted';record('priority',{user,id:r.id,gift:g.id})}
+       spotlight(r)
+     }else if(s.now?.user===user){
+       g.action='Currently reviewing';announce('priority','@'+user,'Now reviewing · '+s.now.name)
+     }else{
+       s.pending[key]??={rank:g.id,at:t};g.action='Pending join'
+       announce('priority','@'+user,'Priority saved · !'+cmd.join+' game name')
+     }
+   }else announce('gift','@'+user,g.gift+' ×'+g.count)
    s.gifts=[g,...s.gifts].slice(0,150);record('gift',g)
   }
  }
@@ -207,7 +232,10 @@ export function apply(s,a,{time=Date.now(),rehearsal=false,journal=[]}={}){
   cfg.sound=c.sound==='ping'?'ping':'chime'
   for(const k of Object.keys(cmd)){const x=c.commands[k];requireOk(/^[a-z0-9]{1,14}$/.test(x),'Use lowercase letters or numbers');cmd[k]=x}
   requireOk(new Set(Object.values(cmd)).size===5,'Commands must be unique')
-  cfg.qualifiers=Object.entries(s.observed).filter(([id,name])=>c.qualifiers.some(g=>g.id===id&&g.name===name)).map(([id,name])=>({id,name}))
+  if(typeof c.moneyGun==='boolean'){
+   cfg.moneyGun=c.moneyGun;s.auto=c.moneyGun
+   cfg.qualifiers=Object.entries(s.observed).filter(([id,name])=>moneyName(name)&&c.qualifiers.some(g=>g.id===id&&g.name===name)).map(([id,name])=>({id,name}))
+  }
   break
  }
  default:throw Error('Unknown operation')

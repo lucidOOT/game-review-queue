@@ -15,7 +15,7 @@ function Public({b,lost}){
   try{const res=await api({op:'web',user:f.get('user'),game:f.get('game')});say(res.message);setSearch(f.get('user'))}catch(err){say(err.message)}finally{lock(false)}
  }
  return <div className="site">
- <header className="mast"><Logo/><div className="state"><i className={status(b,t)==='LIVE'?'greenDot':''}/>{lost?'Reconnecting':status(b,t)==='Offline'?'Chat offline':status(b,t)==='Standby'?'Waiting for LIVE':'LIVE'}</div></header>
+ <header className="mast"><Logo/><div className="state"><i className={status(b,t)==='LIVE'?'greenDot':''}/>{lost?'Reconnecting':status(b,t)==='Offline'?'Chat offline':status(b,t)==='Standby'?'Waiting for LIVE':status(b,t)}</div></header>
  <main className="columns">
  <div>
  <section className="feature"><span className="tag">ROBLOX &nbsp; / &nbsp; GAME REVIEWS</span><h1>Get your game<br/><em>on stream.</em></h1>
@@ -60,3 +60,4 @@ function ConnectedApp(){
 export default function App(){
  return screen==='background'?<div className="canvas background"/>:<ConnectedApp/>
 }
+
